@@ -1,0 +1,177 @@
+//Code Part
+module washing_machine (
+    input clk,
+    input reset,
+    input [3:0] keypad,
+    input enter,
+    output reg washing,
+    output reg rinsing,
+    output reg spinning
+);
+
+    // State encoding
+    typedef enum reg [1:0] {
+        IDLE = 2'b00,
+        WASHING = 2'b01,
+        RINSING = 2'b10,
+        SPINNING = 2'b11
+    } state_t;
+    
+    state_t state, next_state;
+
+    // State transition logic
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            state <= IDLE;
+        end else begin
+            state <= next_state;
+        end
+    end
+
+    // Next state logic
+    always @(*) begin
+        case (state)
+            IDLE: begin
+                if (enter && keypad == 4'b0001)
+                    next_state = WASHING;
+                else
+                    next_state = IDLE;
+            end
+            WASHING: begin
+                if (enter && keypad == 4'b0010)
+                    next_state = RINSING;
+                else
+                    next_state = WASHING;
+            end
+            RINSING: begin
+                if (enter && keypad == 4'b0100)
+                    next_state = SPINNING;
+                else
+                    next_state = RINSING;
+            end
+            SPINNING: begin
+                if (enter && keypad == 4'b1000)
+                    next_state = IDLE;
+                else
+                    next_state = SPINNING;
+            end
+            default: next_state = IDLE;
+        endcase
+    end
+
+    // Output logic
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            washing <= 0;
+            rinsing <= 0;
+            spinning <= 0;
+        end else begin
+            washing <= (state == WASHING);
+            rinsing <= (state == RINSING);
+            spinning <= (state == SPINNING);
+        end
+    end
+
+endmodule
+//Test Bench
+module washing_machine_tb;
+    // Testbench signals
+    reg clk;
+    reg reset;
+    reg [3:0] keypad;
+    reg enter;
+    wire washing;
+    wire rinsing;
+    wire spinning;
+
+    // Instantiate the washing machine module
+    washing_machine uut (
+        .clk(clk),
+        .reset(reset),
+        .keypad(keypad),
+        .enter(enter),
+        .washing(washing),
+        .rinsing(rinsing),
+        .spinning(spinning)
+    );
+
+    // Clock generation
+    initial begin
+        clk = 0;
+        forever #5 clk = ~clk; // 10 time units period clock
+    end
+
+    // Stimulus process
+    initial begin
+        // Initialize signals
+        reset = 1;
+        keypad = 4'b0000;
+        enter = 0;
+        #10;
+
+        // Deassert reset
+        reset = 0;
+
+        // Test case 1: Start washing cycle
+        #10;
+        keypad = 4'b0001; // Select wash
+        enter = 1;
+        #10;
+        enter = 0;
+
+        // Wait and move to rinse
+        #20;
+        enter = 1;
+        #10;
+        enter = 0;
+
+        // Wait and move to spin
+        #20;
+        enter = 1;
+        #10;
+        enter = 0;
+
+        // Test case 2: Directly move to spin cycle
+        #30;
+        keypad = 4'b0011; // Select spin
+        enter = 1;
+        #10;
+        enter = 0;
+
+        // Wait and finish
+        #20;
+        enter = 1;
+        #10;
+        enter = 0;
+
+        // Test case 3: Rinse cycle
+        #30;
+        keypad = 4'b0010; // Select rinse
+        enter = 1;
+        #10;
+        enter = 0;
+
+        // Wait and move to spin
+        #20;
+        enter = 1;
+        #10;
+        enter = 0;
+
+        // Test complete
+        #50;
+        $stop;
+    end
+
+    // Monitor the outputs
+    initial begin
+        $monitor("Time=%0d, reset=%b, keypad=%b, enter=%b, washing=%b, rinsing=%b, spinning=%b", 
+                  $time, reset, keypad, enter, washing, rinsing, spinning);
+    end
+
+   initial begin
+    $dumpfile("dump.vcd");
+    $dumpvars();
+  end
+endmodule
+
+
